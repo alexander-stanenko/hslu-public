@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "claims-lab"
-version = "0.1.0"
+version = "0.2.0"
 description = "Helper package and synthetic data for the HSLU module 'AI Agents and Controlled Workflows' (fictional Lakeside Insurance AG)."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -20,6 +20,7 @@ dependencies = [
     "fastmcp==3.4.11",
     "mcp==1.30.0",
     "langchain-mcp-adapters==0.3.2",
+    "langgraph-checkpoint-sqlite==3.1.3",  # Day 2 Lab B: durable approvals
     "pandas",
     "jinja2",  # coloured scoreboard tables (pandas styling)
     "numpy",
@@ -28,13 +29,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+tracing = ["mlflow==3.18.0"]  # Day 2 Lab D only: a heavy install, so it stays optional
 dev = ["pytest", "nbclient", "nbformat", "ipykernel"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-claims_lab = ["*.mplstyle", "*.md", "data/*", "data/*/*", "data/*/*/*", "replay/*", "figures/*.png"]
+claims_lab = ["*.mplstyle", "*.md", "data/*", "data/*/*", "data/*/*/*", "replay/*", "recordings/*", "figures/*.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

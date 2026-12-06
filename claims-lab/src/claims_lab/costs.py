@@ -33,6 +33,9 @@ PRICES = {
     "gpt-5.4-mini": (0.75, 4.50),
     "gpt-5.4-nano": (0.20, 1.25),
     "gpt-5-mini": (0.25, 2.00),
+    # 2027 candidates, Azure Global Standard retail, short context, as listed on 6 December 2026
+    "gpt-5.6-luna": (0.20, 1.20),
+    "gpt-6-luna": (0.10, 0.50),
     # Google AI Studio, paid tier, as listed on 22 November 2026 (the free tier costs nothing, with rate limits);
     # gemini-3.8-flash goes to (1.50, 7.50) on 1 January 2027
     "gemini-3.8-flash": (0.75, 3.75),

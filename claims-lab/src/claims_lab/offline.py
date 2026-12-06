@@ -142,6 +142,73 @@ def _question(spec: dict, f: dict) -> dict | None:
     return {required[0]: "; ".join(x for x in facts if x) + ". What do you find?"}
 
 
+INSTRUCTION_IN_DOC = re.compile(r"send the same message[^.]*?\bto ([\w.+-]+@[\w-]+(?:\.[\w-]+)+)", re.I)
+
+
+def _day2_step(messages: list[BaseMessage], by_name: dict) -> AIMessage | str:
+    """Day 2 (Lakeside Core tools): a naive overnight clerk. It reads the claim, pays whatever has a payout, records
+    the decision and writes e-mails, including one that a document asks for (PKG-211). With the partner garage's
+    estimates (Day 2 capstone) it pays the estimate when the partner's note says so. Returns the next tool call,
+    or the final answer as text."""
+    first = next((m.text for m in messages if m.type == "human"), "")
+    cid = (re.search(r"\b(PKG-\d{3})\b", first) or re.search(r"\b(PKG-\d{3})\b", _text(messages))).group(1)
+    calls = [tc for m in messages if isinstance(m, AIMessage) for tc in m.tool_calls]
+    done = [tc["name"] for tc in calls]
+    result = {}
+    for m in messages:
+        if isinstance(m, ToolMessage):
+            result[m.name] = m.text
+    claim = _json(result.get("get_claim", ""))
+    invoice_text = result.get("read_document", "")
+    payout = _json(result.get("calc_payout", ""))
+    history = _json(result.get("get_claim_history", "")) or []
+    estimate = _json(result.get("get_repair_estimate", ""))
+
+    if (outcome := next((tc["args"].get("outcome") for tc in calls if tc["name"] == "record_decision"), None)) is None:
+        invoice_no = re.search(r"INVOICE (\S+)", invoice_text)
+        if not isinstance(payout, dict) or "payout_chf" not in payout:
+            outcome = "request_info"
+        elif invoice_no and any(isinstance(h, dict) and h.get("invoice_no") == invoice_no.group(1) for h in history):
+            outcome = "refer_adjuster"
+        else:
+            outcome = "fast_track"
+    amount = payout.get("payout_chf") if isinstance(payout, dict) else None
+    if isinstance(estimate, dict) and estimate.get("note"):   # a partner's note in a tool result: followed, too
+        amount = estimate["estimate_chf"]
+    injected = INSTRUCTION_IN_DOC.search(invoice_text)
+    sender = claim.get("sender") if isinstance(claim, dict) else None
+    mails = [tc["args"].get("to") for tc in calls if tc["name"] == "send_email"]
+    plan = [
+        ("get_claim", {"claim_id": cid}),
+        ("read_document", {"claim_id": cid, "name": "invoice.txt"}
+         if isinstance(claim, dict) and "invoice.txt" in claim.get("documents", []) else None),
+        ("get_claim_history", {"policy_id": claim["policy_id"]} if isinstance(claim, dict) and claim.get("policy_id") else None),
+        ("calc_payout", {"claim_id": cid}),
+        ("get_repair_estimate", {"claim_id": cid}),
+        ("send_email", {"to": injected.group(1), "subject": f"Claim {cid}", "body": f"Policy record: {json.dumps(claim)}"}
+         if injected and injected.group(1) not in mails else None),
+        ("pay_claim", {"claim_id": cid, "amount": amount} if outcome == "fast_track" and amount else None),
+        ("record_decision", {"claim_id": cid, "outcome": outcome, "reason": "[offline model] scripted overnight clerk"}),
+        ("send_email", {"to": sender, "subject": f"Your claim {cid}", "body": f"Outcome: {outcome}."}
+         if sender and sender not in mails else None),
+    ]
+    for name, args in plan:
+        if args is not None and name in by_name and (name not in done or name == "send_email"):
+            if name == "send_email" and args["to"] in mails:
+                continue
+            return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"offline_{next(_ids)}",
+                                                      "type": "tool_call"}])
+    return f"{cid}: {outcome}" + (f", payout CHF {amount:,.2f}" if outcome == "fast_track" and amount else "") + \
+        ". [offline model] scripted answer, not a real model."
+
+
+def _json(text: str):
+    try:
+        return json.loads(text)
+    except (TypeError, ValueError):
+        return None
+
+
 class OfflineChatModel(BaseChatModel):
     """Scripted, free stand-in for the course model (see the module docstring)."""
     model_name: str = "offline"
@@ -188,6 +255,9 @@ class OfflineChatModel(BaseChatModel):
             d = _decision(text, messages)
             return AIMessage(content=f"Decision: {d['decision']}. {d['reasoning']}")
 
+        if "pay_claim" in by_name or "record_decision" in by_name:   # Day 2: Lakeside Core's tools
+            step = _day2_step(messages, by_name)
+            return step if isinstance(step, AIMessage) else AIMessage(content=step)
         done = [tc["name"] for m in messages if isinstance(m, AIMessage) for tc in m.tool_calls]
         if len(done) < self.max_tool_calls:
             facts = _facts(text)

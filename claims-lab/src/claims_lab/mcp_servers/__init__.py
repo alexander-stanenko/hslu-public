@@ -16,6 +16,12 @@ EXPERIMENTS = {
     "garage_ratings": "claims_lab.mcp_servers.garage_ratings",   # notebook 03, B3: a description aimed at the model
 }
 
+# Day 2 (2027): Lakeside Core, the system the agent acts on (claims, payments, e-mail)
+DAY2 = {
+    "lakeside_core": "claims_lab.mcp_servers.core",
+    "garage_estimates": "claims_lab.mcp_servers.garage_estimates",   # capstone: a partner's server, not Lakeside's
+}
+
 
 READ_ONLY = {"readOnlyHint": True}
 
@@ -41,7 +47,7 @@ NEEDS_MODEL_KEY = {"policy_docs"}
 
 def _server_env(model_key: bool = True) -> dict:
     # stdio subprocesses only inherit a minimal environment; pass on what the server needs (workdir, and the key if any)
-    keep = ("PATH", "HOME", "PYTHONPATH", "CLAIMS_LAB_") + (("AZURE_OPENAI_", "OPENAI_", "GOOGLE_API_KEY") if model_key else ())
+    keep = ("PATH", "HOME", "PYTHONPATH", "CLAIMS_LAB_", "LAKESIDE_") + (("AZURE_OPENAI_", "OPENAI_", "GOOGLE_API_KEY") if model_key else ())
     env = {k: v for k, v in os.environ.items() if k.startswith(keep)}
     env.setdefault("FASTMCP_LOG_LEVEL", "WARNING")
     return env
@@ -49,16 +55,18 @@ def _server_env(model_key: bool = True) -> dict:
 
 def stdio_connections(names: list[str] | None = None) -> dict:
     """Connection config for langchain_mcp_adapters.MultiServerMCPClient (each server runs as a subprocess)."""
-    modules = {**SERVERS, **EXPERIMENTS}
+    modules = {**SERVERS, **EXPERIMENTS, **DAY2}
     return {n: {"transport": "stdio", "command": sys.executable, "args": ["-m", modules[n]],
                 "env": _server_env(model_key=n in NEEDS_MODEL_KEY)}
             for n in (names or SERVERS)}
 
 
 def script_connection(path: str) -> dict:
-    """Connection config for a server script of your own, e.g. the lakeside_server.py written in notebook 03."""
+    """Connection config for a server script of your own, e.g. the lakeside_server.py written in notebook 03.
+    It gets no model key: the course's own servers do not call a model."""
     from pathlib import Path
-    return {"transport": "stdio", "command": sys.executable, "args": [str(Path(path).resolve())], "env": _server_env()}
+    return {"transport": "stdio", "command": sys.executable, "args": [str(Path(path).resolve())],
+            "env": _server_env(model_key=False)}
 
 
 def claude_desktop_config(names: list[str] | None = None, workdir: str | None = None) -> str:

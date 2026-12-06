@@ -1,6 +1,6 @@
 """One place that decides which LLM provider and model the notebooks use.
 
-Notebooks only call `get_model()` and `get_embeddings()`. The course runs on Azure OpenAI (gpt-5.4-mini) or, with a
+Notebooks only call `get_model()` and `get_embeddings()`. The course runs on Azure OpenAI (gpt-5.6-luna; 2026: gpt-5.4-mini) or, with a
 Google AI Studio key, on Gemini ('google'). 'offline' is a scripted
 stand-in for tests. Anthropic is used only when CLAIMS_LAB_PROVIDER=anthropic is set.
 """
@@ -17,7 +17,7 @@ DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5"
 
 # The course's Azure OpenAI deployments and API version (the class provider). Only names that are not secret live
 # here; the key and the endpoint come from Colab Secrets or the environment (see `claims_lab.setup`).
-COURSE_AZURE = {"AZURE_OPENAI_CHAT_DEPLOYMENT": "gpt-5.4-mini",
+COURSE_AZURE = {"AZURE_OPENAI_CHAT_DEPLOYMENT": "gpt-5.6-luna",   # 2027; the 2026 notebooks name gpt-5.4-mini
                 "AZURE_OPENAI_EMBEDDING_DEPLOYMENT": "text-embedding-3-small",
                 "OPENAI_API_VERSION": "2025-04-01-preview"}
 

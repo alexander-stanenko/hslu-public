@@ -82,3 +82,9 @@ def test_shared_ledger_caps_all_calls(tmp_path, monkeypatch):
     with pytest.raises(BudgetExceeded):
         fake.invoke([HumanMessage("x")])
     assert fake.calls == 1                                     # the second call was never sent
+
+
+def test_2027_candidate_prices_are_known():
+    from claims_lab.costs import price_for
+    assert price_for("gpt-5.6-luna") == (0.20, 1.20)
+    assert price_for("gpt-6-luna-2026-11-01") == (0.10, 0.50)

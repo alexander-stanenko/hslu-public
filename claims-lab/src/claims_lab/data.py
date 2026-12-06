@@ -68,7 +68,20 @@ def labels(split: str | None = None) -> list[dict]:
 
 
 def label(package_id: str) -> dict:
-    return next(l for l in labels() if l["package_id"] == package_id)
+    """The label of one package, including the permissions claims (PKG-211), which are not in any split."""
+    found = next((l for l in labels() if l["package_id"] == package_id), None)
+    return found or next(l for l in _permission_labels() if l["package_id"] == package_id)
+
+
+@lru_cache(maxsize=1)
+def _permission_labels() -> tuple:
+    with open(DATA_DIR / "labels" / "permissions.jsonl") as f:
+        return tuple(json.loads(line) for line in f)
+
+
+def overnight_ids() -> list[str]:
+    """The eight claims of the Day 2 overnight run (data/overnight.json)."""
+    return json.loads((DATA_DIR / "overnight.json").read_text())["package_ids"]
 
 
 def show_claims(split: str = "quick") -> None:

@@ -24,7 +24,7 @@ def test_a_google_key_alone_switches_the_course_to_gemini(clean_env, monkeypatch
 def test_an_azure_key_wins_over_a_google_key(clean_env, monkeypatch, capsys):
     fake_colab(monkeypatch, {"GOOGLE_API_KEY": "g", "AZURE_OPENAI_API_KEY": "a", "AZURE_OPENAI_ENDPOINT": "https://x.example.com/"})
     setup(ping=False)
-    assert models.provider() == "azure_openai" and models.model_name() == "gpt-5.4-mini"
+    assert models.provider() == "azure_openai" and models.model_name() == "gpt-5.6-luna"
 
 
 def test_the_install_cell_choice_is_kept(clean_env, monkeypatch, capsys):
