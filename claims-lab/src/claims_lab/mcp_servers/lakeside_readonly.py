@@ -2,7 +2,7 @@
 
 Twenty lines on purpose: participants open it, add `get_claim_history` themselves, and restart the harness.
 
-Run as a separate process (stdio):  python lakeside_server.py   (harness_workspace copies this file there)
+Run as a separate process (stdio):  python lakeside_server.py   (install_harness copies this file there)
 """
 from fastmcp import FastMCP
 

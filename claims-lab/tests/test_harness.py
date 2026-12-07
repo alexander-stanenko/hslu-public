@@ -7,13 +7,23 @@ from claims_lab.data import list_packages
 RECORDED = (files("claims_lab") / "recordings" / "triage_pkg002.jsonl").read_text()
 
 
-def test_workspace_has_claims_cheat_sheet_terms_and_server(tmp_path):
+def test_workspace_has_claims_cheat_sheet_terms_and_no_server(tmp_path):
     ws = harness.harness_workspace(tmp_path / "lakeside")
     assert len(list((ws / "claims").glob("PKG-*.txt"))) == len(list_packages("dev")) == 16
     assert (ws / "cheat_sheet.md").read_text().strip() and (ws / "terms.md").read_text().strip()
+    assert not (ws / "AGENTS.md").exists()            # participants write it in Lab 2
+    # Lab 2 has no tools: a server script in the folder led the agent to Lakeside's database through Python
+    assert not (ws / "servers" / "lakeside_server.py").exists()
+
+
+def test_install_with_mcp_writes_the_server(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAIMS_LAB_PROVIDER", "offline")
+    ws = harness.harness_workspace(tmp_path / "lakeside")
+    harness.install_harness(ws, mcp=False)
+    assert not (ws / "servers" / "lakeside_server.py").exists()
+    harness.install_harness(ws)                        # Lab 3: MCP on
     server = (ws / "servers" / "lakeside_server.py").read_text()
     assert "lookup_policy" in server and "find_policies" in server and "T.get_claim_history" not in server
-    assert not (ws / "AGENTS.md").exists()            # participants write it in Lab 2
 
 
 def test_recorded_run_lists_skill_tools_and_answer():
@@ -89,10 +99,13 @@ def test_workspace_has_the_folders_the_labs_write_into(tmp_path):
     assert cfg["projects"][str(tmp_path / "my_task")]["trust_level"] == "trusted"
 
 
-def test_setup_again_keeps_your_edited_server(tmp_path):
+def test_setup_again_keeps_your_edited_server(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAIMS_LAB_PROVIDER", "offline")
     ws = harness.harness_workspace(tmp_path / "lakeside")
+    harness.install_harness(ws)
     (ws / "servers" / "lakeside_server.py").write_text("# my edit\n")
     harness.harness_workspace(ws)                      # re-running the setup cell
+    harness.install_harness(ws)                        # and the Lab 3 or Lab 4 start cell
     assert (ws / "servers" / "lakeside_server.py").read_text() == "# my edit\n"
 
 

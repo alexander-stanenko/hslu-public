@@ -50,9 +50,10 @@ def catch_up(step: str, workspace: str | Path | None = None, keep_existing: bool
 
 
 def harness_workspace(path: str | Path | None = None, claims: str = "dev") -> Path:
-    """Write the Lakeside folder: one text file per claim, terms.md, cheat_sheet.md and the MCP server script.
+    """Write the Lakeside folder: one text file per claim, terms.md and cheat_sheet.md.
 
-    AGENTS.md, skills and subagents are not written: participants write those in the labs."""
+    AGENTS.md, skills and subagents are not written: participants write those in the labs. The MCP server script
+    comes with install_harness(mcp=True) in Lab 3: in Lab 2 the agent found Lakeside's database through it."""
     ws = Path(path or default_workspace())
     for sub in ("claims", "servers", "out", ".agents/skills/claim-triage", ".agents/skills/customer-letter",
                 ".codex/agents", "../my_task/.agents/skills/my-skill"):   # %%writefile does not create folders
@@ -61,9 +62,6 @@ def harness_workspace(path: str | Path | None = None, claims: str = "dev") -> Pa
         (ws / "claims" / f"{pid}.txt").write_text(data.load_package(pid).text(), encoding="utf-8")
     (ws / "terms.md").write_text(data.terms(), encoding="utf-8")
     (ws / "cheat_sheet.md").write_text(data.cheat_sheet(show=False), encoding="utf-8")
-    server = ws / "servers" / "lakeside_server.py"
-    if not server.exists():                         # running the setup again keeps your edits
-        server.write_text(_SERVER.read_text(encoding="utf-8"), encoding="utf-8")
     return ws
 
 
@@ -110,9 +108,13 @@ def install_harness(workspace: str | Path | None = None, model: str | None = Non
 
     Reads AZURE_OPENAI_ENDPOINT (set by cl.setup() from the first cell or Colab Secrets); the key stays in the
     environment, Codex reads it from AZURE_OPENAI_API_KEY. Offline it installs nothing: runs are recorded."""
+    workspace = workspace or default_workspace()
+    server = Path(workspace) / "servers" / "lakeside_server.py"
+    if mcp and not server.exists():                 # running the cell again keeps your edits
+        server.parent.mkdir(parents=True, exist_ok=True)
+        server.write_text(_SERVER.read_text(encoding="utf-8"), encoding="utf-8")
     if provider() == "offline":
         return "offline: no Codex installed, run_harness replays a recorded run"
-    workspace = workspace or default_workspace()
     if not shutil.which("codex"):
         target = Path("/opt/codex")
         target.mkdir(parents=True, exist_ok=True)
