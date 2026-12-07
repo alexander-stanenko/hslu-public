@@ -39,7 +39,8 @@ def test_pay_with_lost_response_is_tool_error(server, monkeypatch, tmp_path):
 
     async def go():
         async with Client(server.build()) as c:
-            return await c.call_tool("pay_claim", {"claim_id": "PKG-001", "amount": 650.0}, raise_on_error=False)
+            return await c.call_tool("pay_claim", {"claim_id": "PKG-001", "amount": 650.0, "iban": "CH56 0483 5111 7670 9430 0"},
+                                     raise_on_error=False)
     r = asyncio.run(go())
     assert r.is_error and "may have happened" in r.content[0].text
     assert len(CoreState(tmp_path / "core.db").snapshot()["ledger"]) == 1

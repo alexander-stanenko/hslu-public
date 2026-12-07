@@ -163,3 +163,23 @@ def test_sandbox_can_be_set_for_a_laptop(monkeypatch, tmp_path):
     monkeypatch.delenv("CLAIMS_LAB_CODEX_SANDBOX")
     seen.clear(); harness.run_harness("hi", cwd=tmp_path)
     assert seen["cmd"][seen["cmd"].index("--sandbox") + 1] == "danger-full-access"   # Colab default
+
+
+def _run_with(commands, ws="/content/lakeside"):
+    import json
+    lines = [json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": c}})
+             for c in commands]
+    return harness.HarnessRun.from_jsonl("\n".join(lines), workspace=ws)
+
+
+def test_outside_lists_commands_that_left_the_workspace():
+    inside = ["/bin/bash -lc 'cat claims/PKG-002.txt'", "/bin/bash -lc 'cat /content/lakeside/cheat_sheet.md'",
+              "/bin/bash -lc 'ls -la .agents/skills'", "/bin/zsh -lc 'rg -n deductible terms.md'"]
+    outside = ["/bin/bash -lc \"sqlite3 /usr/local/lib/python3.12/dist-packages/claims_lab/data/lakeside.db '.tables'\"",
+               "/bin/zsh -lc 'rg -n PKG-002 ~/projects'", "/bin/bash -lc 'ls ..'",
+               "/bin/bash -lc \"python -c 'import claims_lab; print(claims_lab.__file__)'\"",
+               "/bin/bash -lc 'env | grep -i mcp'"]
+    run = _run_with(inside + outside)
+    assert run.outside == outside
+    assert _run_with(inside).outside == []
+    assert harness.HarnessRun.from_jsonl(RECORDED).outside == []

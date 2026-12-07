@@ -1,0 +1,12 @@
+AutoGlas Zentral
+INVOICE AZ-6620
+Date: 2026-10-29
+
+Customer: Nadia Keller
+Vehicle: LU 318 604
+
+  Windscreen, replacement                         1'050.00
+  Labour and calibration                            350.00
+  TOTAL CHF (incl. VAT)                           1'400.00
+
+Payment within 30 days.

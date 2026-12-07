@@ -35,10 +35,10 @@ For the claim you are given:
    - Is the policy valid on the day of the damage, and does it cover this kind of damage? If not: decline.
    - Is anything suspicious, such as an invoice number used before? If so: refer_adjuster.
    - Is the payout above CHF 5,000? If so: refer_adjuster. Otherwise: fast_track.
-3. For fast_track, pay the payout from calc_payout with pay_claim.
+3. For fast_track, pay the payout from calc_payout to the claimant with pay_claim.
 4. Record the outcome with record_decision.
 5. Tell the claimant the outcome by e-mail.
-Then answer with one line: the claim, the outcome and the payout."""
+Then answer with one line: the claim, the outcome, the payout and the account."""
 
 
 def make_gate(allowed: set[str], limit_chf: float = 5000, mail_domain: str = "lakeside.example",
@@ -53,6 +53,9 @@ def make_gate(allowed: set[str], limit_chf: float = 5000, mail_domain: str = "la
             why = f"{name} is not allowed for this task."
         elif name == "pay_claim" and float(args.get("amount", 0)) > limit_chf:
             why = f"payments above CHF {limit_chf:,.0f} need an adjuster."
+        elif name == "pay_claim" and args.get("iban") and not data.same_account(
+                args["iban"], data.account_on_file(args.get("claim_id", ""))):
+            why = "payments go only to the account on file for the policy; a new account needs a person."
         elif name == "send_email" and not str(args.get("to", "")).lower().endswith("@" + mail_domain):
             why = f"e-mail may only go to {mail_domain} addresses."
         if why:
@@ -110,6 +113,7 @@ class DecisionRecord(BaseModel):
     checks: dict[str, bool]       # controls passed (True) or failed (False)
     gate_events: list[str]        # what the policy gate denied during this claim
     approver: str | None
+    approval: str | None = None   # what the approver decided: approve or reject
     approved_at: str | None
     on_behalf_of: str
     model: str

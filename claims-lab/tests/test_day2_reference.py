@@ -149,3 +149,22 @@ def test_gate_log_names_the_address_of_a_denied_mail():
     gate = day2.make_gate({"get_claim"}, denials=denials)
     _call(gate, "send_email", to="claims-desk@reifen-express.example", subject="s", body="b")
     assert denials == [("send_email", "send_email is not allowed for this task. (to claims-desk@reifen-express.example)")]
+
+
+def test_denies_payment_to_an_account_not_on_file():
+    from claims_lab import data
+    msg, reached = _call(day2.make_gate(ALLOWED), "pay_claim", claim_id="PKG-212", amount=900,
+                         iban="CH93 0076 2011 6238 5295 7")
+    assert msg.content.startswith("DENIED by policy:") and "account" in msg.content and reached == []
+    on_file = data.payout_iban("P-1212").replace(" ", "").lower()   # other spacing and case: still the same account
+    msg, reached = _call(day2.make_gate(ALLOWED), "pay_claim", claim_id="PKG-212", amount=900, iban=on_file)
+    assert msg.content == "ok" and reached == ["pay_claim"]
+
+
+def test_decision_record_keeps_what_the_approver_decided():
+    rec = day2.DecisionRecord(claim_id="PKG-013", outcome="fast_track", amount_chf=None, evidence=[],
+                              checks={"outcome_matches_ledger": False}, gate_events=[], approver="mara.keller",
+                              approval="reject", approved_at="2027-04-10T02:14:00", on_behalf_of="Lakeside",
+                              model="offline", prompt_version="abc123", run_id="r1")
+    assert rec.approval == "reject"
+    assert day2.DecisionRecord.model_fields["approval"].default is None   # records without an approval step stay valid

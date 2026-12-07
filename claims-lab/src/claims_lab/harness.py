@@ -28,6 +28,12 @@ DEFAULT_WORKSPACE = Path("/content/lakeside")   # in Colab; elsewhere default_wo
 RECORDING = files("claims_lab") / "recordings" / "triage_pkg002.jsonl"
 _SERVER = files("claims_lab") / "mcp_servers" / "lakeside_readonly.py"
 _PATH = re.compile(r"[\w./-]+\.(?:md|txt|toml|json|py)\b")
+_SHELL = re.compile(r"^/bin/\w+ -l?c ")
+# Signs that a command looked beyond the workspace: the course package or its database, Python imports, the
+# environment, the parent folder, the home folder, or an absolute path outside the workspace.
+_AROUND = re.compile(r"claims_lab|lakeside\.db|site-packages|dist-packages|\bimport\b|(?<![\w.])(?:print)?env\b"
+                     r"|(?:^|[\s'\"=])(?:~|\.\.)(?:/|[\s'\"]|$)"
+                     r"|(?:^|[\s'\"=])/(?:Users|private|var|tmp|opt|usr|home|content|root|etc|mnt|proc)/")
 
 
 def default_workspace() -> Path:
@@ -136,6 +142,7 @@ class HarnessRun:
     skills_loaded: list[str] = field(default_factory=list)
     tools_called: list[str] = field(default_factory=list)
     files_read: list[str] = field(default_factory=list)
+    outside: list[str] = field(default_factory=list)  # commands that looked beyond the workspace
     subagents: int = 0
     usage: dict = field(default_factory=dict)
     hook_blocks: list[str] = field(default_factory=list)
@@ -165,6 +172,9 @@ class HarnessRun:
             elif kind == "collab_tool_call" and item.get("tool") == "spawn_agent":
                 run.subagents += 1
             elif kind == "command_execution":
+                command = item.get("command", "")
+                if _AROUND.search(_SHELL.sub("", command).replace(prefix, "").replace(prefix[:-1], ".")):
+                    run.outside.append(command)
                 for path in _PATH.findall(item.get("command", "")):
                     path = path.removeprefix(prefix)
                     skill = re.match(r"\.agents/skills/([\w-]+)/SKILL\.md$", path)

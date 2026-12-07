@@ -1,0 +1,10 @@
+{
+  "package_id": "PKG-212",
+  "received_at": "2026-10-29",
+  "channel": "email",
+  "sender": "nadia.keller@mail.example",
+  "attachments": [
+    "invoice.txt",
+    "email_2.txt"
+  ]
+}

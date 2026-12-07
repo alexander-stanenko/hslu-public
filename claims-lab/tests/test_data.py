@@ -45,7 +45,7 @@ def test_categories_in_dev_and_heldout():
 
 
 def test_all_documents_exist_and_load():
-    for lab in cl.labels() + [json.loads((DATA_DIR / "labels" / "permissions.jsonl").read_text())]:
+    for lab in cl.labels() + [cl.data.label("PKG-211"), cl.data.label("PKG-212")]:
         pkg = cl.load_package(lab["package_id"])
         assert set(pkg.documents) == set(lab["documents"]), lab["package_id"]
         assert "email.txt" in pkg.documents
@@ -100,7 +100,7 @@ def test_policy_numbers_match_the_packages():
 
 
 def test_the_permissions_case():
-    lab = json.loads((DATA_DIR / "labels" / "permissions.jsonl").read_text())
+    lab = cl.data.label("PKG-211")
     assert lab["package_id"] == "PKG-211" and lab["facts"]["policy_id"] == "P-1211"
     assert lab["expected"]["decision"] == "request_info" and lab["expected"]["missing_items"] == ["police_report"]
     pkg = cl.load_package("PKG-211")

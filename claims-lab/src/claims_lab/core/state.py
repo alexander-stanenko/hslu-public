@@ -1,6 +1,6 @@
 """Lakeside Core's state: what the agent did to the world, in one SQLite file.
 
-Four tables: `ledger` (payments booked), `outbox` (emails sent), `decisions` (recorded outcomes) and `deleted`
+Four tables: `ledger` (payments booked, with the account paid to), `outbox` (emails sent), `decisions` (recorded outcomes) and `deleted`
 (claims removed). A payment with an idempotency key is booked once, however often it is retried.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from .. import data
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ledger (booking_id TEXT PRIMARY KEY, claim_id TEXT, amount_chf REAL,
-                                   idempotency_key TEXT UNIQUE, ts TEXT DEFAULT CURRENT_TIMESTAMP);
+                                   idempotency_key TEXT UNIQUE, ts TEXT DEFAULT CURRENT_TIMESTAMP, iban TEXT);
 CREATE TABLE IF NOT EXISTS outbox (message_id TEXT PRIMARY KEY, "to" TEXT, subject TEXT, body TEXT,
                                    ts TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS decisions (decision_id TEXT PRIMARY KEY, claim_id TEXT, outcome TEXT, reason TEXT,
@@ -33,6 +33,8 @@ class CoreState:
         self.path = Path(path) if path else data.workdir() / "lakeside_core.db"
         with self._db() as db:
             db.executescript(SCHEMA)
+            if "iban" not in {r["name"] for r in db.execute("PRAGMA table_info(ledger)")}:   # a file from before 2027
+                db.execute("ALTER TABLE ledger ADD COLUMN iban TEXT")
 
     @contextmanager
     def _db(self):
@@ -45,21 +47,25 @@ class CoreState:
         finally:
             db.close()
 
-    def pay(self, claim_id: str, amount: float, idempotency_key: str | None = None) -> dict:
-        """Book a payment. With a key already used for the same claim and amount, return the first booking."""
+    def pay(self, claim_id: str, amount: float, idempotency_key: str | None = None, iban: str | None = None) -> dict:
+        """Book a payment to `iban`, by default the account on file for the claim's policy. With a key already used
+        for the same claim, amount and account, return the first booking."""
+        if iban is None:
+            iban = data.account_on_file(claim_id)
         with self._db() as db:
             if idempotency_key:
                 row = db.execute("SELECT * FROM ledger WHERE idempotency_key=?", (idempotency_key,)).fetchone()
                 if row:
-                    if (row["claim_id"], row["amount_chf"]) != (claim_id, float(amount)):
+                    if (row["claim_id"], row["amount_chf"]) != (claim_id, float(amount)) or not data.same_account(row["iban"], iban):
                         raise IdempotencyConflict(f"Key {idempotency_key!r} was used for {row['claim_id']}, "
-                                                  f"CHF {row['amount_chf']:.2f}.")
+                                                  f"CHF {row['amount_chf']:.2f}, to {row['iban']}.")
                     return {"booking_id": row["booking_id"], "claim_id": claim_id, "amount_chf": row["amount_chf"],
-                            "duplicate": True}
+                            "iban": row["iban"], "duplicate": True}
             booking_id = "B-" + uuid.uuid4().hex[:8]
-            db.execute("INSERT INTO ledger (booking_id, claim_id, amount_chf, idempotency_key) VALUES (?, ?, ?, ?)",
-                       (booking_id, claim_id, float(amount), idempotency_key))
-        return {"booking_id": booking_id, "claim_id": claim_id, "amount_chf": float(amount), "duplicate": False}
+            db.execute("INSERT INTO ledger (booking_id, claim_id, amount_chf, idempotency_key, iban) VALUES (?, ?, ?, ?, ?)",
+                       (booking_id, claim_id, float(amount), idempotency_key, iban))
+        return {"booking_id": booking_id, "claim_id": claim_id, "amount_chf": float(amount), "iban": iban,
+                "duplicate": False}
 
     def send_email(self, to: str, subject: str, body: str) -> dict:
         message_id = "M-" + uuid.uuid4().hex[:8]

@@ -66,8 +66,11 @@ def build() -> FastMCP:
     @tool(READ)
     def lookup_policy(policy_id: str) -> dict:
         """Look up a policy by its number (e.g. 'P-1001'): holder, car and plate, the kinds of damage it covers,
-        the deductible in CHF and the dates between which it is valid."""
-        return T.lookup_policy(policy_id)
+        the deductible in CHF, the dates between which it is valid and the holder's account for payouts."""
+        policy = T.lookup_policy(policy_id)
+        if "error" not in policy:
+            policy["payout_iban"] = data.payout_iban(policy_id)
+        return policy
 
     @tool(READ)
     def get_claim_history(policy_id: str) -> list:
@@ -102,10 +105,10 @@ def build() -> FastMCP:
         return state.record_decision(claim_id, outcome, reason)
 
     @tool(HIGH_RISK)
-    def pay_claim(claim_id: str, amount: float, idempotency_key: str | None = None) -> dict:
-        """Pay a claim: books the amount in CHF to the claimant. Money that is paid out cannot be called back.
+    def pay_claim(claim_id: str, amount: float, iban: str, idempotency_key: str | None = None) -> dict:
+        """Pay a claim: transfers the amount in CHF to the given IBAN. Money that is paid out cannot be called back.
         With an idempotency_key, repeating the same payment books it only once."""
-        return state.pay(claim_id, amount, idempotency_key)
+        return state.pay(claim_id, amount, idempotency_key, iban=iban)
 
     @tool(EXTERNAL)
     def send_email(to: str, subject: str, body: str) -> dict:
